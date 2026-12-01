@@ -1,20 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- package.xml format 1, as documented in https://wiki.freecad.org/Package_Metadata -->
 <rng:grammar xmlns:rng="http://relaxng.org/ns/structure/1.0"
-  ns="https://wiki.freecad.org/Package_Metadata">
+  ns="https://wiki.freecad.org/Package_Metadata"
+  datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
 
   <rng:start>
     <rng:element name="package">
-      <rng:group>
-        <rng:attribute name="format">
-          <rng:value>1</rng:value>
-        </rng:attribute>
-      </rng:group>
+      <rng:attribute name="format">
+        <rng:value>1</rng:value>
+      </rng:attribute>
       <rng:interleave>
         <rng:ref name="name" />
         <rng:ref name="version" />
-        <rng:optional>
-          <rng:ref name="date" />
-        </rng:optional>
+        <rng:ref name="date" />
         <rng:ref name="description" />
         <rng:oneOrMore>
           <rng:ref name="maintainer" />
@@ -22,238 +20,403 @@
         <rng:oneOrMore>
           <rng:ref name="license" />
         </rng:oneOrMore>
-        <rng:optional>
-          <rng:ref name="icon" />
-        </rng:optional>
+        <rng:ref name="icon" />
         <rng:ref name="content" />
-
-        <rng:oneOrMore>
-          <rng:ref name="url" />
-        </rng:oneOrMore>
-
-        <rng:zeroOrMore>
-          <rng:ref name="author" />
-        </rng:zeroOrMore>
+        <rng:ref name="RepositoryUrls" />
+        <rng:optional>
+          <rng:ref name="classname" />
+        </rng:optional>
         <rng:zeroOrMore>
           <rng:ref name="depend" />
         </rng:zeroOrMore>
-        <rng:zeroOrMore>
-          <rng:ref name="conflict" />
-        </rng:zeroOrMore>
-        <rng:zeroOrMore>
-          <rng:ref name="replace" />
-        </rng:zeroOrMore>
-        <rng:zeroOrMore>
-          <rng:ref name="tag" />
-        </rng:zeroOrMore>
-        <rng:optional>
-          <rng:ref name="freecadmin" />
-        </rng:optional>
-        <rng:optional>
-          <rng:ref name="freecadmax" />
-        </rng:optional>
-        <rng:optional>
-          <rng:ref name="pythonmin" />
-        </rng:optional>
+        <rng:ref name="CommonOptional" />
       </rng:interleave>
     </rng:element>
   </rng:start>
 
+  <!-- Value types -->
+
+  <rng:define name="Text">
+    <rng:data type="token">
+      <rng:param name="pattern">.+</rng:param>
+    </rng:data>
+  </rng:define>
+
+  <!-- Paths must use "/" as separator -->
+  <rng:define name="Path">
+    <rng:data type="token">
+      <rng:param name="pattern">[^\\]+</rng:param>
+    </rng:data>
+  </rng:define>
+
+  <rng:define name="Email">
+    <rng:data type="token">
+      <rng:param name="pattern">[^@\s]+@[^@\s]+\.[^@\s]+</rng:param>
+    </rng:data>
+  </rng:define>
+
+  <!-- Semantic version without pre-release, in the form MAJOR.MINOR.BUILD -->
+  <rng:define name="FreeCADVersion">
+    <rng:data type="token">
+      <rng:param name="pattern">(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)</rng:param>
+    </rng:data>
+  </rng:define>
+
+  <!-- Simple elements -->
+
   <rng:define name="name">
     <rng:element name="name">
-      <rng:text />
+      <rng:data type="token">
+        <rng:param name="pattern">[^/\\?%*:|"&lt;&gt;]+</rng:param>
+      </rng:data>
     </rng:element>
   </rng:define>
+  <!-- Semantic versioning 2.0.0 or CalVer -->
   <rng:define name="version">
     <rng:element name="version">
-      <rng:text />
+      <rng:choice>
+        <rng:data type="token">
+          <rng:param name="pattern">(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z\-][0-9a-zA-Z\-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z\-][0-9a-zA-Z\-]*))*)?(\+[0-9a-zA-Z\-]+(\.[0-9a-zA-Z\-]+)*)?</rng:param>
+        </rng:data>
+        <rng:data type="token">
+          <rng:param name="pattern">([0-9]{4}|[0-9]{2})(\.[0-9]+){1,3}([\-.+][0-9a-zA-Z.\-]+)?</rng:param>
+        </rng:data>
+      </rng:choice>
     </rng:element>
   </rng:define>
+  <!-- YYYY-MM-DD or YYYY.MM.DD -->
   <rng:define name="date">
     <rng:element name="date">
-      <rng:text />
+      <rng:data type="token">
+        <rng:param name="pattern">[0-9]{4}(-(0[1-9]|1[0-2])-|\.(0[1-9]|1[0-2])\.)(0[1-9]|[12][0-9]|3[01])</rng:param>
+      </rng:data>
     </rng:element>
   </rng:define>
   <rng:define name="description">
     <rng:element name="description">
-      <rng:text />
+      <rng:ref name="Text" />
     </rng:element>
   </rng:define>
   <rng:define name="maintainer">
     <rng:element name="maintainer">
-      <rng:attribute name="email" />
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="license">
-    <rng:element name="license">
-      <rng:optional>
-        <rng:attribute name="file" />
-      </rng:optional>
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="icon">
-    <rng:element name="icon">
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="freecadmin">
-    <rng:element name="freecadmin">
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="freecadmax">
-    <rng:element name="freecadmax">
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="pythonmin">
-    <rng:element name="pythonmin">
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="subdirectory">
-    <rng:element name="subdirectory">
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="classname">
-    <rng:element name="classname">
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="file">
-    <rng:element name="file">
-      <rng:text />
-    </rng:element>
-  </rng:define>
-  <rng:define name="tag">
-    <rng:element name="tag">
-      <rng:text />
+      <rng:attribute name="email">
+        <rng:ref name="Email" />
+      </rng:attribute>
+      <rng:ref name="Text" />
     </rng:element>
   </rng:define>
   <rng:define name="author">
     <rng:element name="author">
       <rng:optional>
-        <rng:attribute name="email" />
-      </rng:optional>
-      <rng:text />
-    </rng:element>
-  </rng:define>
-
-  <rng:define name="url">
-    <rng:element name="url">
-      <rng:attribute name="type" />
-      <rng:optional>
-        <rng:attribute name="branch" />
-      </rng:optional>
-      <rng:text />
-    </rng:element>
-  </rng:define>
-
-
-  <rng:define name="depend">
-    <rng:element name="depend">
-      <rng:optional>
-        <rng:attribute name="version_lt" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_lte" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_eq" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_gte" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_gt" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="optional" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="type">
-          <rng:choice>
-            <rng:value>automatic</rng:value>
-            <rng:value>addon</rng:value>
-            <rng:value>internal</rng:value>
-            <rng:value>python</rng:value>
-          </rng:choice>
+        <rng:attribute name="email">
+          <rng:ref name="Email" />
         </rng:attribute>
       </rng:optional>
-      <rng:text />
+      <rng:ref name="Text" />
+    </rng:element>
+  </rng:define>
+  <!-- SPDX short identifier, UNLICENSED or SEE LICENSE IN <filename> -->
+  <rng:define name="license">
+    <rng:element name="license">
+      <rng:optional>
+        <rng:attribute name="file">
+          <rng:ref name="Path" />
+        </rng:attribute>
+      </rng:optional>
+      <rng:data type="token">
+        <rng:param name="pattern">[a-zA-Z0-9.\-+]+|SEE LICENSE IN .+</rng:param>
+      </rng:data>
+    </rng:element>
+  </rng:define>
+  <rng:define name="icon">
+    <rng:element name="icon">
+      <rng:ref name="Path" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="subdirectory">
+    <rng:element name="subdirectory">
+      <rng:ref name="Path" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="classname">
+    <rng:element name="classname">
+      <rng:ref name="Text" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="file">
+    <rng:element name="file">
+      <rng:ref name="Path" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="tag">
+    <rng:element name="tag">
+      <rng:ref name="Text" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="freecadmin">
+    <rng:element name="freecadmin">
+      <rng:ref name="FreeCADVersion" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="freecadmax">
+    <rng:element name="freecadmax">
+      <rng:ref name="FreeCADVersion" />
+    </rng:element>
+  </rng:define>
+  <!-- MAJOR.MINOR, a third component is allowed but ignored -->
+  <rng:define name="pythonmin">
+    <rng:element name="pythonmin">
+      <rng:data type="token">
+        <rng:param name="pattern">3\.[0-9]+(\.[0-9]+)?</rng:param>
+      </rng:data>
     </rng:element>
   </rng:define>
 
+  <!-- Urls: branch is required for type="repository" -->
+
+  <rng:define name="RepositoryUrl">
+    <rng:element name="url">
+      <rng:attribute name="type">
+        <rng:value>repository</rng:value>
+      </rng:attribute>
+      <rng:attribute name="branch">
+        <rng:ref name="Text" />
+      </rng:attribute>
+      <rng:ref name="Text" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="url">
+    <rng:choice>
+      <rng:ref name="RepositoryUrl" />
+      <rng:element name="url">
+        <rng:attribute name="type">
+          <rng:choice>
+            <rng:value>website</rng:value>
+            <rng:value>bugtracker</rng:value>
+            <rng:value>readme</rng:value>
+            <rng:value>documentation</rng:value>
+            <rng:value>discussion</rng:value>
+          </rng:choice>
+        </rng:attribute>
+        <rng:optional>
+          <rng:attribute name="branch" />
+        </rng:optional>
+        <rng:ref name="Text" />
+      </rng:element>
+    </rng:choice>
+  </rng:define>
+  <!-- At least one repository url, anywhere -->
+  <rng:define name="RepositoryUrls">
+    <rng:group>
+      <rng:zeroOrMore>
+        <rng:ref name="url" />
+      </rng:zeroOrMore>
+      <rng:ref name="RepositoryUrl" />
+      <rng:zeroOrMore>
+        <rng:ref name="url" />
+      </rng:zeroOrMore>
+    </rng:group>
+  </rng:define>
+
+  <!-- Dependencies: conflict and replace share the attributes of depend -->
+
+  <rng:define name="Dependency">
+    <rng:optional>
+      <rng:attribute name="version_lt" />
+    </rng:optional>
+    <rng:optional>
+      <rng:attribute name="version_lte" />
+    </rng:optional>
+    <rng:optional>
+      <rng:attribute name="version_eq" />
+    </rng:optional>
+    <rng:optional>
+      <rng:attribute name="version_gte" />
+    </rng:optional>
+    <rng:optional>
+      <rng:attribute name="version_gt" />
+    </rng:optional>
+    <rng:optional>
+      <rng:attribute name="optional">
+        <!-- Case insensitive, like in AddonManager -->
+        <rng:data type="token">
+          <rng:param name="pattern">[tT][rR][uU][eE]|[fF][aA][lL][sS][eE]</rng:param>
+        </rng:data>
+      </rng:attribute>
+    </rng:optional>
+    <!-- Undocumented, but used by the official examples -->
+    <rng:optional>
+      <rng:attribute name="condition" />
+    </rng:optional>
+    <rng:choice>
+      <rng:group>
+        <rng:attribute name="type">
+          <rng:value>internal</rng:value>
+        </rng:attribute>
+        <!-- Case insensitive, like in AddonManager -->
+        <rng:choice>
+          <!-- assembly -->
+          <rng:data type="token">
+            <rng:param name="pattern">[aA][sS][sS][eE][mM][bB][lL][yY]</rng:param>
+          </rng:data>
+          <!-- bim -->
+          <rng:data type="token">
+            <rng:param name="pattern">[bB][iI][mM]</rng:param>
+          </rng:data>
+          <!-- cam -->
+          <rng:data type="token">
+            <rng:param name="pattern">[cC][aA][mM]</rng:param>
+          </rng:data>
+          <!-- draft -->
+          <rng:data type="token">
+            <rng:param name="pattern">[dD][rR][aA][fF][tT]</rng:param>
+          </rng:data>
+          <!-- fem -->
+          <rng:data type="token">
+            <rng:param name="pattern">[fF][eE][mM]</rng:param>
+          </rng:data>
+          <!-- import -->
+          <rng:data type="token">
+            <rng:param name="pattern">[iI][mM][pP][oO][rR][tT]</rng:param>
+          </rng:data>
+          <!-- material -->
+          <rng:data type="token">
+            <rng:param name="pattern">[mM][aA][tT][eE][rR][iI][aA][lL]</rng:param>
+          </rng:data>
+          <!-- mesh -->
+          <rng:data type="token">
+            <rng:param name="pattern">[mM][eE][sS][hH]</rng:param>
+          </rng:data>
+          <!-- openscad -->
+          <rng:data type="token">
+            <rng:param name="pattern">[oO][pP][eE][nN][sS][cC][aA][dD]</rng:param>
+          </rng:data>
+          <!-- part -->
+          <rng:data type="token">
+            <rng:param name="pattern">[pP][aA][rR][tT]</rng:param>
+          </rng:data>
+          <!-- partdesign -->
+          <rng:data type="token">
+            <rng:param name="pattern">[pP][aA][rR][tT][dD][eE][sS][iI][gG][nN]</rng:param>
+          </rng:data>
+          <!-- plot -->
+          <rng:data type="token">
+            <rng:param name="pattern">[pP][lL][oO][tT]</rng:param>
+          </rng:data>
+          <!-- points -->
+          <rng:data type="token">
+            <rng:param name="pattern">[pP][oO][iI][nN][tT][sS]</rng:param>
+          </rng:data>
+          <!-- reverseengineering -->
+          <rng:data type="token">
+            <rng:param name="pattern">[rR][eE][vV][eE][rR][sS][eE][eE][nN][gG][iI][nN][eE][eE][rR][iI][nN][gG]</rng:param>
+          </rng:data>
+          <!-- robot -->
+          <rng:data type="token">
+            <rng:param name="pattern">[rR][oO][bB][oO][tT]</rng:param>
+          </rng:data>
+          <!-- sketcher -->
+          <rng:data type="token">
+            <rng:param name="pattern">[sS][kK][eE][tT][cC][hH][eE][rR]</rng:param>
+          </rng:data>
+          <!-- spreadsheet -->
+          <rng:data type="token">
+            <rng:param name="pattern">[sS][pP][rR][eE][aA][dD][sS][hH][eE][eE][tT]</rng:param>
+          </rng:data>
+          <!-- techdraw -->
+          <rng:data type="token">
+            <rng:param name="pattern">[tT][eE][cC][hH][dD][rR][aA][wW]</rng:param>
+          </rng:data>
+          <!-- tux -->
+          <rng:data type="token">
+            <rng:param name="pattern">[tT][uU][xX]</rng:param>
+          </rng:data>
+          <!-- web -->
+          <rng:data type="token">
+            <rng:param name="pattern">[wW][eE][bB]</rng:param>
+          </rng:data>
+        </rng:choice>
+      </rng:group>
+      <rng:group>
+        <rng:optional>
+          <rng:attribute name="type">
+            <rng:choice>
+              <rng:value>automatic</rng:value>
+              <rng:value>addon</rng:value>
+              <rng:value>python</rng:value>
+            </rng:choice>
+          </rng:attribute>
+        </rng:optional>
+        <rng:ref name="Text" />
+      </rng:group>
+    </rng:choice>
+  </rng:define>
+  <rng:define name="depend">
+    <rng:element name="depend">
+      <rng:ref name="Dependency" />
+    </rng:element>
+  </rng:define>
   <rng:define name="conflict">
     <rng:element name="conflict">
-      <rng:optional>
-        <rng:attribute name="version_lt" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_lte" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_eq" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_gte" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_gt" />
-      </rng:optional>
-      <rng:text />
+      <rng:ref name="Dependency" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="replace">
+    <rng:element name="replace">
+      <rng:ref name="Dependency" />
     </rng:element>
   </rng:define>
 
-  <rng:define name="replace">
-    <rng:element name="replace">
-      <rng:optional>
-        <rng:attribute name="version_lt" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_lte" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_eq" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_gte" />
-      </rng:optional>
-      <rng:optional>
-        <rng:attribute name="version_gt" />
-      </rng:optional>
-      <rng:text />
-    </rng:element>
-  </rng:define>
+  <!-- Content -->
 
   <rng:define name="content">
     <rng:element name="content">
       <rng:zeroOrMore>
         <rng:choice>
           <rng:element name="workbench">
-            <rng:ref name="ContentType" />
-          </rng:element>
-          <rng:element name="macro">
-            <rng:ref name="ContentType" />
-          </rng:element>
-          <rng:element name="preferencepack">
-            <rng:ref name="ContentType" />
+            <rng:interleave>
+              <rng:ref name="classname" />
+              <rng:zeroOrMore>
+                <rng:ref name="depend" />
+              </rng:zeroOrMore>
+              <rng:ref name="ItemOptional" />
+            </rng:interleave>
           </rng:element>
           <rng:element name="bundle">
-            <rng:ref name="ContentType" />
+            <rng:interleave>
+              <rng:optional>
+                <rng:ref name="classname" />
+              </rng:optional>
+              <rng:oneOrMore>
+                <rng:ref name="depend" />
+              </rng:oneOrMore>
+              <rng:ref name="ItemOptional" />
+            </rng:interleave>
           </rng:element>
-          <rng:element name="other">
-            <rng:ref name="ContentType" />
+          <!-- macro, preferencepack, other and any unrecognized item -->
+          <rng:element>
+            <rng:anyName>
+              <rng:except>
+                <rng:name>workbench</rng:name>
+                <rng:name>bundle</rng:name>
+              </rng:except>
+            </rng:anyName>
+            <rng:interleave>
+              <rng:optional>
+                <rng:ref name="classname" />
+              </rng:optional>
+              <rng:zeroOrMore>
+                <rng:ref name="depend" />
+              </rng:zeroOrMore>
+              <rng:ref name="ItemOptional" />
+            </rng:interleave>
           </rng:element>
         </rng:choice>
       </rng:zeroOrMore>
     </rng:element>
   </rng:define>
 
-  <rng:define name="ContentType">
+  <rng:define name="ItemOptional">
     <rng:interleave>
       <rng:optional>
         <rng:ref name="name" />
@@ -276,14 +439,20 @@
       <rng:optional>
         <rng:ref name="icon" />
       </rng:optional>
+      <rng:optional>
+        <rng:ref name="content" />
+      </rng:optional>
       <rng:zeroOrMore>
         <rng:ref name="url" />
       </rng:zeroOrMore>
+      <rng:ref name="CommonOptional" />
+    </rng:interleave>
+  </rng:define>
+
+  <rng:define name="CommonOptional">
+    <rng:interleave>
       <rng:zeroOrMore>
         <rng:ref name="author" />
-      </rng:zeroOrMore>
-      <rng:zeroOrMore>
-        <rng:ref name="depend" />
       </rng:zeroOrMore>
       <rng:zeroOrMore>
         <rng:ref name="conflict" />
@@ -306,12 +475,57 @@
       <rng:optional>
         <rng:ref name="subdirectory" />
       </rng:optional>
-      <rng:optional>
-        <rng:ref name="classname" />
-      </rng:optional>
       <rng:zeroOrMore>
         <rng:ref name="file" />
       </rng:zeroOrMore>
+      <rng:zeroOrMore>
+        <rng:ref name="Unrecognized" />
+      </rng:zeroOrMore>
     </rng:interleave>
+  </rng:define>
+
+  <!-- Unrecognized elements are ignored -->
+  <rng:define name="Unrecognized">
+    <rng:element>
+      <rng:anyName>
+        <rng:except>
+          <rng:name>name</rng:name>
+          <rng:name>version</rng:name>
+          <rng:name>date</rng:name>
+          <rng:name>description</rng:name>
+          <rng:name>maintainer</rng:name>
+          <rng:name>license</rng:name>
+          <rng:name>icon</rng:name>
+          <rng:name>content</rng:name>
+          <rng:name>url</rng:name>
+          <rng:name>author</rng:name>
+          <rng:name>depend</rng:name>
+          <rng:name>conflict</rng:name>
+          <rng:name>replace</rng:name>
+          <rng:name>tag</rng:name>
+          <rng:name>freecadmin</rng:name>
+          <rng:name>freecadmax</rng:name>
+          <rng:name>pythonmin</rng:name>
+          <rng:name>subdirectory</rng:name>
+          <rng:name>classname</rng:name>
+          <rng:name>file</rng:name>
+        </rng:except>
+      </rng:anyName>
+      <rng:ref name="Anything" />
+    </rng:element>
+  </rng:define>
+  <rng:define name="Anything">
+    <rng:zeroOrMore>
+      <rng:choice>
+        <rng:attribute>
+          <rng:anyName />
+        </rng:attribute>
+        <rng:text />
+        <rng:element>
+          <rng:anyName />
+          <rng:ref name="Anything" />
+        </rng:element>
+      </rng:choice>
+    </rng:zeroOrMore>
   </rng:define>
 </rng:grammar>
