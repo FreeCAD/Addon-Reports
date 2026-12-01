@@ -4,7 +4,10 @@ Static quality analysis tool for all registered [FreeCAD](https://www.freecad.or
 
 ## Reports
 
-A fresh report is generated automatically on the **1st of each month** via GitHub Actions and published as a [GitHub Release](../../releases/latest). You can also trigger a report manually from the Actions tab.
+A fresh report is generated daily.
+
+- Detailed Per Addon Report: https://freecad.github.io/Addon-Reports/
+- Global ecosystem health report: https://freecad.github.io/Addon-Reports/health-report.html
 
 ## What gets checked
 
