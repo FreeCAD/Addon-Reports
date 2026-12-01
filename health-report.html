@@ -184,7 +184,7 @@ function digest(report){
         ref: e.git_ref, repo: e.git_repo || "", updated: Date.parse(e.updated),
         high, medium, score: score(high, medium, of("LOW").length),
         downloads: e.stats?.downloads_365d || 0,
-        problems: new Set([...of("HIGH"), ...of("MEDIUM")].map(i => PROBLEMS.find(p => p[1](i.text || "", i.subject || ""))[0]))
+        problems: [...new Set([...of("HIGH"), ...of("MEDIUM")].map(i => PROBLEMS.find(p => p[1](i.text || "", i.subject || ""))[0]))]
       };
     }));
   }
@@ -249,6 +249,37 @@ let latest = null, current = null, request = 0;
 
 const url = date => BASE + "report-" + date + ".json";
 
+/* Published reports never change, so their digests are kept in localStorage.
+   Digests, gzipped: the raw reports (about 1 MB each) do not fit in its 5 MB. */
+const STORE = "fq-report-";
+// hash of the code behind a digest: editing any of it drops the stored copies
+const VERSION = STORE + [...String([digest, score, PROBLEMS, pack])].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) + "-";
+const MAX_STORED = 250;   // about 2.3 MB: other freecad.github.io pages share the 5 MB
+const storedKeys = () => Object.keys(localStorage).filter(k => k.startsWith(STORE)).sort();
+const through = (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream));
+
+async function pack(addons){
+  const bytes = await through(JSON.stringify([...addons]), new CompressionStream("gzip")).arrayBuffer();
+  return btoa(Array.from(new Uint8Array(bytes), b => String.fromCharCode(b)).join(""));
+}
+async function unpack(text){
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  return new Map(await through(bytes, new DecompressionStream("gzip")).json());
+}
+async function restore(date){
+  try {
+    const text = localStorage.getItem(VERSION + date);
+    return text && await unpack(text);
+  } catch { return null; }   // storage blocked or entry damaged: download again
+}
+async function store(date, addons){
+  try {
+    const text = await pack(addons);
+    localStorage.setItem(VERSION + date, text);
+    storedKeys().slice(0, -MAX_STORED).forEach(k => localStorage.removeItem(k));   // oldest first
+  } catch {}   // the page works without the stored copy
+}
+
 async function findLatest(){
   for (let d = new Date().toISOString().slice(0, 10); d >= FIRST_DATE; d = addDays(d, -1))
     if ((await fetch(url(d), { method: "HEAD" })).ok) return d;
@@ -262,9 +293,15 @@ async function loadReports(dates, onProgress){
     for (let d; (d = queue.shift());){
       if (cache.has(d)){ onProgress(++done, total); continue; }   // loaded meanwhile by an earlier click
       try {
-        const res = await fetch(url(d));
-        if (res.ok) cache.set(d, digest(await res.json()));
-        else if (res.status !== 404) failed++;   // 404: no report was published that day
+        const saved = await restore(d);
+        if (saved) cache.set(d, saved);
+        else {
+          const res = await fetch(url(d));
+          if (res.ok){
+            cache.set(d, digest(await res.json()));
+            if (d < addDays(latest, -1)) store(d, cache.get(d));   // a CI rerun may still replace the newest two
+          } else if (res.status !== 404) failed++;   // 404: no report was published that day
+        }
       } catch { failed++; }
       onProgress(++done, total);
     }
@@ -458,8 +495,8 @@ function render(){
     .sort((p, q) => p[0] < q[0] ? 1 : -1);
 
   const problems = PROBLEMS.map(([label]) => {
-    const n = count(r => r.problems.has(label));
-    return { label, value: n, text: `${plural(n, "addon")} (${signed(n - a.addons.filter(r => r.problems.has(label)).length)})` };
+    const n = count(r => r.problems.includes(label));
+    return { label, value: n, text: `${plural(n, "addon")} (${signed(n - a.addons.filter(r => r.problems.includes(label)).length)})` };
   }).filter(p => p.value && p.label !== "Other");
 
   // same branch only: a change of most downloaded branch is not a change of quality
@@ -526,6 +563,10 @@ console.assert(median([3, 1, 2]) === 2 && median([1, 3]) === 2 && median([]) ===
   console.assert(a[5].ref === "dev" && a[5].downloads === 55, "older counter expires, main branch switches");
 }
 
+pack(digest({ addons: { A: [{ git_ref: "é", issues: { HIGH: [{ text: "exec detected" }] } }] } })).then(unpack).then(m =>
+  console.assert(m.get("A")[0].ref === "é" && m.get("A")[0].problems[0] === PROBLEMS[7][0], "stored digest"));
+
+try { storedKeys().filter(k => !k.startsWith(VERSION)).forEach(k => localStorage.removeItem(k)); } catch {}
 try { document.documentElement.dataset.theme = localStorage.getItem("fq-theme") || ""; } catch {}
 $("#theme").addEventListener("click", () => {
   const dark = getComputedStyle(document.documentElement).colorScheme === "dark" ||
