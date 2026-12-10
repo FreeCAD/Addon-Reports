@@ -24,7 +24,7 @@ class Issue:
 
 @dataclass
 class Stats:
-    downloads_365d: int = 0
+    downloads_total: int = 0
     downloads_30d: int = 0
     stargazers: int = 0
     direct_forks: int = 0
@@ -42,6 +42,7 @@ class Analysis:
     git_repo: str = ""
     git_ref: str = ""
     git_branch_display: str = ""
+    is_main: bool = False
     updated: datetime | None = None
     requirements: list[str] = field(default_factory=list)
     tag: str = ""

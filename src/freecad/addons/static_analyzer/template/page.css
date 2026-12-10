@@ -117,6 +117,28 @@ th.sort-desc .sort-icon::after {
     text-decoration: underline
 }
 
+/* ── addon branches ───────────────────────────────────────────────────── */
+.addon-group:not(.expanded) .branch-row {
+    display: none
+}
+
+.addon-group.has-branches .addon-row {
+    cursor: pointer
+}
+
+.branch-toggle {
+    display: inline-block;
+    transition: transform .2s
+}
+
+.addon-group.expanded .branch-toggle {
+    transform: rotate(90deg)
+}
+
+.branch-row td {
+    background: var(--tblr-bg-surface-secondary)
+}
+
 /* ── file paths ───────────────────────────────────────────────────────── */
 .file-path {
     font-size: .85em;

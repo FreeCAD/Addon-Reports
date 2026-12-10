@@ -9,6 +9,8 @@ Main process pipeline.
 from __future__ import annotations
 
 import re
+import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Thread
@@ -23,6 +25,8 @@ from .check_stats import check_stats
 from .config import Config
 from .extract_deps import repo_requirements
 from .models import Analysis, Issue
+
+_id_pattern = re.compile(r"[^\w.-]+")
 
 
 def search_files(base: Path, name: str, *, regex: bool = False) -> list[Path]:
@@ -87,9 +91,8 @@ def start():
     reports: list[Analysis] = []
     j_idx = 0
 
-    for path in target_path.iterdir():
+    for name, branch_display, _, _, path in gitcmd.catalog_entries():
         if path.is_dir():
-            name, _, branch_display = path.name.rpartition("_")
             analysis = Analysis(
                 name,
                 git_ref=gitcmd.get_branch(path) or gitcmd.get_tag(path),
@@ -112,10 +115,58 @@ def start():
         if t is not None:
             t.join()
 
+    write_report(reports)
+
+
+def write_report(reports: list[Analysis], prefix: str = "report") -> None:
     output_dir = Path(Config.base_dir) / "output"
     output_dir.mkdir(exist_ok=True)
 
     date = datetime.strftime(datetime.now(timezone.utc), "%Y-%m-%d")
     reports.sort(key=lambda x: (-x.score, -x.stats.downloads_30d, x.name))
-    (output_dir / f"report-{date}.html").write_text(fmt.report(reports))
-    (output_dir / f"report-{date}.json").write_text(fmt.report_json(reports))
+    (output_dir / f"{prefix}-{date}.html").write_text(fmt.report(reports))
+    (output_dir / f"{prefix}-{date}.json").write_text(fmt.report_json(reports))
+    print(f"Report written to {output_dir / prefix}-{date}.html")
+
+
+def _norm_url(url: str) -> str:
+    return url.strip().rstrip("/").removesuffix(".git").lower()
+
+
+def start_single(repo_url: str, branch: str = "") -> None:
+    """Analyze a single repository cloned into a temp dir, discarded afterwards."""
+    gitcmd.clone_catalog()  # check_stats and extract_deps read it
+
+    url_name = _norm_url(repo_url).rpartition("/")[2] or "addon"
+    # extract_deps caches by folder name and never expires: drop it before and after
+    dep_cache = Path(Config.base_dir) / ".tmp" / f"{url_name}.txt"
+
+    with tempfile.TemporaryDirectory(prefix="fpa-") as tmp:
+        path = Path(tmp) / url_name
+        gitcmd.clone_repo(repo_url, str(path), branch)
+        if not path.is_dir():
+            sys.exit(f"Failed to clone {repo_url}")
+
+        ref = gitcmd.get_branch(path) or gitcmd.get_tag(path)
+        matches = [
+            (name, display, git_ref)
+            for name, display, url, git_ref, _ in gitcmd.catalog_entries()
+            if _norm_url(url) == _norm_url(repo_url)
+        ]
+        # Prefer the catalog entry for the cloned ref, so download stats/main branch match
+        name, display, _ = next(
+            (m for m in matches if m[2] == ref),
+            (matches[0][0], ref, ref) if matches else (url_name, ref, ref),
+        )
+
+        analysis = Analysis(name, git_ref=ref, git_branch_display=display)
+        dep_tasks: list[Thread] = []
+        dep_cache.unlink(missing_ok=True)
+        try:
+            repo_task(path, analysis, dep_tasks)
+            for t in dep_tasks:
+                t.join()
+        finally:
+            dep_cache.unlink(missing_ok=True)
+
+    write_report([analysis], f"report-{_id_pattern.sub('-', name)}")

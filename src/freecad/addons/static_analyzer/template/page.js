@@ -14,8 +14,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var totalEl = document.getElementById('total-count');
     var allColsEl = document.getElementById('show-all-columns');
     var mainColsEl = document.getElementById('show-main-columns');
-    var tbody = table.querySelector('tbody');
-    var total = tbody.rows.length;
+    var groups = table.tBodies; // one <tbody> per addon, branches as extra rows
+    var total = groups.length;
 
     if (totalEl) totalEl.textContent = total;
     if (countEl) countEl.textContent = total;
@@ -27,12 +27,12 @@ document.addEventListener('DOMContentLoaded', function () {
         var q = this.value.toLowerCase().trim();
         timer = setTimeout(function () {
             var vis = 0;
-            for (var i = 0; i < tbody.rows.length; i++) {
-                var row = tbody.rows[i];
-                var ok = !q || row.textContent.toLowerCase().indexOf(q) !== -1;
-                row.style.display = ok ? '' : 'none';
+            for (var i = 0; i < groups.length; i++) {
+                var group = groups[i];
+                var ok = !q || group.textContent.toLowerCase().indexOf(q) !== -1;
+                group.style.display = ok ? '' : 'none';
                 if (ok) vis++;
-                var addonId = row.getAttribute('data-addon-id');
+                var addonId = group.getAttribute('data-addon-id');
                 if (addonId) {
                     var card = document.getElementById(addonId);
                     if (card) card.style.display = ok ? '' : 'none';
@@ -49,18 +49,17 @@ document.addEventListener('DOMContentLoaded', function () {
             return function () {
                 var col = parseInt(th.getAttribute('data-sort'));
                 var type = th.getAttribute('data-type') || 'string';
-                var rows = [];
-                for (var i = 0; i < tbody.rows.length; i++) {
-                    rows.push(tbody.rows[i]);
-                }
+                var rows = Array.prototype.slice.call(groups);
                 var asc = !th.classList.contains('sort-asc');
                 for (var j = 0; j < ths.length; j++) {
                     ths[j].classList.remove('sort-asc', 'sort-desc');
                 }
                 th.classList.add(asc ? 'sort-asc' : 'sort-desc');
                 rows.sort(function (a, b) {
-                    var va = a.cells[col].getAttribute('data-value') || a.cells[col].textContent.trim();
-                    var vb = b.cells[col].getAttribute('data-value') || b.cells[col].textContent.trim();
+                    // sort addons by their main branch row
+                    var ca = a.rows[0].cells[col], cb = b.rows[0].cells[col];
+                    var va = ca.getAttribute('data-value') || ca.textContent.trim();
+                    var vb = cb.getAttribute('data-value') || cb.textContent.trim();
                     if (type === 'number') {
                         va = parseFloat(va) || 0;
                         vb = parseFloat(vb) || 0;
@@ -74,11 +73,25 @@ document.addEventListener('DOMContentLoaded', function () {
                     return 0;
                 });
                 for (var k = 0; k < rows.length; k++) {
-                    tbody.appendChild(rows[k]);
+                    table.appendChild(rows[k]);
                 }
             };
         })(ths[t]));
     }
+
+    /* expand / collapse branches by clicking the addon row */
+    table.addEventListener('click', function (e) {
+        var row = e.target.closest('tr.addon-row');
+        if (!row || e.target.closest('a')) return;
+        row.parentNode.classList.toggle('expanded');
+    });
+
+    /* table links open the matching branch tab in the details card */
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest('a[data-tab]');
+        var tab = link && document.getElementById(link.getAttribute('data-tab'));
+        if (tab) tab.click();
+    });
 
     /* keyboard shortcuts */
     document.addEventListener('keydown', function (e) {

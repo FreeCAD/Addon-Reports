@@ -24,6 +24,14 @@ def entry(
         int,
         typer.Option(help="Maximum number of repos to analyze (for debugging)"),
     ] = -1,
+    repo: Annotated[
+        str,
+        typer.Option(help="Analyze only this git repository URL (cloned to a temp dir)"),
+    ] = "",
+    branch: Annotated[
+        str,
+        typer.Option(help="Branch/tag for --repo (default: remote default branch)"),
+    ] = "",
 ):
     if repositories:
         Config.repositories_dir = repositories
@@ -33,7 +41,10 @@ def entry(
 
     from . import pipeline
 
-    pipeline.start()
+    if repo:
+        pipeline.start_single(repo, branch)
+    else:
+        pipeline.start()
 
 
 def main():

@@ -45,9 +45,17 @@ uv run analyze --skip-clone
 
 # Analyze only the first N addons (useful for debugging)
 uv run analyze --max 10
+
+# Analyze a single repository (cloned to a temp dir, deleted afterwards)
+uv run analyze --repo https://github.com/user/MyAddon
+
+# ...on a specific branch or tag (default: the repo's default branch)
+uv run analyze --repo https://github.com/user/MyAddon --branch develop
 ```
 
-The report is written to the `output/` directory as a standalone HTML file (styled with [Tabler](https://tabler.io/) via CDN).
+The report is written to the `output/` directory as a standalone HTML file (styled with [Tabler](https://tabler.io/) via CDN) plus a JSON file: `report-<date>.*` for a full run, `report-<addon>-<date>.*` for `--repo`.
+
+With `--repo`, if the URL is registered in the catalog, the addon's catalog name is used and download stats are included (main branch only). Any repository works, so addon authors can check their addon before submitting it.
 
 ## Contributing
 

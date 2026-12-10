@@ -47,6 +47,10 @@ def _rpt_id_filter(rpt) -> str:
     return _id_pattern.sub("-", raw)
 
 
+def _group_id_filter(rpt) -> str:
+    return _id_pattern.sub("-", f"group-{rpt.name}")
+
+
 def _score_color_filter(score: float) -> str:
     """Map a 0-100 score to a Tabler colour name."""
     if score >= 90:
@@ -157,6 +161,7 @@ def _issues_section(item: Analysis, max_items_per_group: int) -> str:
 
 _env.filters["fmt_float"] = _format_float_filter
 _env.filters["rpt_id"] = _rpt_id_filter
+_env.filters["group_id"] = _group_id_filter
 _env.filters["score_color"] = _score_color_filter
 _env.filters["time_ago"] = _time_ago_filter
 

@@ -13,6 +13,7 @@ import os
 import subprocess
 from datetime import datetime
 from pathlib import Path
+from collections.abc import Iterator
 from threading import Thread
 
 from .config import Config
@@ -25,8 +26,7 @@ def clone_repo(repo_url: str, clone_path: str, branch: str) -> None:
             "git",
             "clone",
             "--depth=1",
-            "-b",
-            branch,
+            *(["-b", branch] if branch else []),  # empty: remote default branch
             "--single-branch",
             repo_url,
             clone_path,
@@ -63,41 +63,42 @@ def clone_catalog() -> None:
     clone_repo(Config.catalog_repo, str(cat.resolve()), Config.catalog_ref)
 
 
-def clone_repos() -> None:
+def catalog_entries() -> Iterator[tuple[str, str, str, str, Path]]:
     """
-    Reads repository URLs from AddonCatalog.json and clones them into the ./repos directory.
+    Yield (addon_name, branch_display, repo_url, git_ref, clone_path) from the catalog.
+    Single source of truth for clone paths: never parse them back from folder names.
     """
-    clone_catalog()
     cat = Path(Config.base_dir) / "catalog" / Config.catalog_path
     data: dict[str, object] = json.loads(cat.read_text())
+    repos = Path(Config.base_dir) / Config.repositories_dir
+    for addon_name, addon_versions in data.items():
+        if addon_name in Config.excluded_addons or not isinstance(addon_versions, list):
+            continue
+        for version in addon_versions:
+            if "repository" in version:
+                git_ref = version["git_ref"]
+                display = version.get("branch_display_name", git_ref)
+                clone_path = repos / f"{addon_name}_{display}"
+                yield addon_name, display, version["repository"], git_ref, clone_path
+
+
+def clone_repos() -> None:
+    """
+    Reads repository URLs from the catalog and clones them into the ./repos directory.
+    """
+    clone_catalog()
 
     repos = Path(Config.base_dir) / Config.repositories_dir
     if not repos.exists():
         repos.mkdir(parents=True)
 
     tasks: list[Thread] = []
-    j_idx = 0
-    for addon_name, addon_versions in data.items():
-        if addon_name in Config.excluded_addons:
-            continue
-        if isinstance(addon_versions, list):
-            for version in addon_versions:
-                if "repository" in version:
-                    repo_url = version["repository"]
-                    repo_branch = version["git_ref"]
-                    repo_suffix = version.get(
-                        "branch_display_name", repo_branch
-                    )
-                    clone_path = repos / f"{addon_name}_{repo_suffix}"
-                    thread = Thread(
-                        target=clone_repo,
-                        args=(repo_url, str(clone_path), repo_branch),
-                    )
-                    tasks.append(thread)
-                    thread.start()
-                    j_idx += 1
-            if Config.max_repos > 0 and j_idx >= Config.max_repos:
-                break
+    for j_idx, (_, _, repo_url, git_ref, clone_path) in enumerate(catalog_entries(), 1):
+        thread = Thread(target=clone_repo, args=(repo_url, str(clone_path), git_ref))
+        tasks.append(thread)
+        thread.start()
+        if Config.max_repos > 0 and j_idx >= Config.max_repos:
+            break
 
     for task in tasks:
         task.join()

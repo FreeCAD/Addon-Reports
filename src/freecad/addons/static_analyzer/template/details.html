@@ -101,7 +101,7 @@ SPDX-FileNotice: Part of FreeCAD.
             </div>
             <div class="card-body py-2">
                 <div class="row g-2 text-center">
-                    {{ stat_num(item.stats.downloads_365d, "DL(Yr)", "download") }}
+                    {{ stat_num(item.stats.downloads_total, "DL(All)", "download") }}
                     {{ stat_num(item.stats.downloads_30d, "DL(Mo)", "download") }}
                     {{ stat_num(item.stats.stargazers, "Stars", "star") }}
                     {{ stat_num(item.stats.open_issues, "Issues", "bug") }}
@@ -141,11 +141,7 @@ SPDX-FileNotice: Part of FreeCAD.
 {% endmacro %}
 
 
-{% macro detail_card(item) %}
-<div class="card detail-card score-{{ item.score|score_color }} mb-4" id="{{ item|rpt_id }}">
-
-    {{ detail_header(item) }}
-
+{% macro branch_body(item) %}
     <div class="card-body">
 
         <div class="row g-4 mb-4">
@@ -168,9 +164,47 @@ SPDX-FileNotice: Part of FreeCAD.
         {% endcall %}
 
     </div>
+{% endmacro %}
+
+
+{% macro branch_tabs(group) %}
+    <div class="card-header">
+        <ul class="nav nav-tabs card-header-tabs" role="tablist">
+            {% for item in group %}
+            {% set color = item.score | score_color %}
+            <li class="nav-item" role="presentation">
+                <button class="nav-link{% if loop.first %} active{% endif %}" id="{{ item|rpt_id }}-tab"
+                        data-bs-toggle="tab" data-bs-target="#{{ item|rpt_id }}" type="button" role="tab">
+                    <i class="ti ti-git-branch me-1"></i>{{ item.git_branch_display | default(item.git_ref) | default("-") }}
+                    <span class="badge bg-{{ color }} text-{{ color }}-fg ms-2">{{ item.score | fmt_float }}</span>
+                </button>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endmacro %}
+
+
+{% macro detail_card(group) %}
+{% set main = group[0] %}
+<div class="card detail-card score-{{ main.score|score_color }} mb-4" id="{{ main|group_id }}">
+
+    {{ detail_header(main) }}
+
+    {% if group | length > 1 %}
+        {{ branch_tabs(group) }}
+    {% endif %}
+
+    <div class="tab-content">
+        {% for item in group %}
+        <div class="tab-pane{% if loop.first %} active show{% endif %}" id="{{ item|rpt_id }}" role="tabpanel">
+            {{ branch_body(item) }}
+        </div>
+        {% endfor %}
+    </div>
 </div>
 {% endmacro %}
 
-{% for item in reports %}
-    {{ detail_card(item) }}
+{% for group in groups %}
+    {{ detail_card(group) }}
 {% endfor %}

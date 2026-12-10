@@ -7,7 +7,7 @@ General configuration.
 """
 
 class _Config:
-    matomo_stats_endpoint = "https://addons.freecad.org/stats/index.php"
+    download_stats_endpoint = "https://addons.freecad.org/addon_download_stats.json"
     github_stats_endpoint = "https://www.freecad.org/addon_stats.json"
 
     # Old Catalog

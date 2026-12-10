@@ -13,9 +13,53 @@ SPDX-FileNotice: Part of FreeCAD.
 </th>
 {% endmacro %}
 
+{% macro row(rpt, rank, n, child) %}
+{% set color = rpt.score|score_color %}
+<tr class="{{ 'branch-row' if child else 'addon-row' }}">
+    <td data-value="{{ rank }}" class="text-center">{% if not child %}{{ rank }}{% endif %}</td>
+    {% if child %}
+    <td class="addon-name text-start ps-4">
+        <a href="#{{ rpt|group_id }}" data-tab="{{ rpt|rpt_id }}-tab"><i class="ti ti-corner-down-right me-1"></i>{{ rpt.name }}</a>
+    </td>
+    {% else %}
+    <td class="addon-name text-start">
+        {% if n > 1 %}<i class="ti ti-chevron-right branch-toggle" title="Show branches"></i>{% endif %}
+        <a href="#{{ rpt|group_id }}" data-tab="{{ rpt|rpt_id }}-tab">{{ rpt.name }}</a>
+        {% if rpt.score == 100 %}
+            <i class="ti ti-trophy" style="color: #2fb344;"></i>
+        {% endif %}
+        {% if n > 1 %}<span class="badge bg-secondary-lt ms-1" title="{{ n }} branches">{{ n }}</span>{% endif %}
+        <span style="display: none;">{{ rpt.pkg_description | default("") }}</span>
+        <span style="display: none;">{{ rpt.pkg_people }}</span>
+    </td>
+    {% endif %}
+    <td class="text-end">{{ rpt.pkg_version | default("-") }}</td>
+    <td>{{ rpt.git_branch_display | default(rpt.git_ref) | default("-") }}</td>
+
+    <td data-value="{{ rpt.score }}" class="text-center"><span
+            class="badge bg-{{color}} text-{{color}}-fg ms-2" style="width: 3.5em;">{{ rpt.score|fmt_float }}</span></td>
+    <td data-value="{{ rpt.high }}" class="text-center">{{ severity_badge(rpt.high, "danger") }}</td>
+    <td data-value="{{ rpt.medium }}" class="text-center">{{ severity_badge(rpt.medium, "warning") }}</td>
+    <td data-value="{{ rpt.low }}" class="text-center">{{ severity_badge(rpt.low, "info") }}</td>
+
+    <td data-value="{{ rpt.updated }}" class="text-end">{{ rpt.updated|time_ago }}</td>
+    <td data-value="{{ rpt.stats.downloads_total }}" class="text-end">{{ rpt.stats.downloads_total | fmt_float }}</td>
+    <td data-value="{{ rpt.stats.downloads_30d }}" class="text-end">{{ rpt.stats.downloads_30d | fmt_float }}</td>
+    <td data-value="{{ rpt.stats.stargazers }}" class="text-center">{{ rpt.stats.stargazers | fmt_float }}</td>
+    <td data-value="{{ rpt.stats.open_issues }}" class="text-center">{{ rpt.stats.open_issues | fmt_float }}</td>
+    <td data-value="{{ rpt.stats.total_forks }}" class="text-center">{{ rpt.stats.total_forks | fmt_float }}</td>
+
+    <td data-value="{{ rpt.files }}" class="text-center">{{ rpt.files|fmt_float }}</td>
+    <td>{{ rpt.git_ref | default("-") }}</td>
+    <td>{{ rpt.tag | default("-") }}</td>
+    <td>{{ ellipsis(rpt.pkg_license, 64) }}</td>
+    <td data-value="{{ rpt.stats.created_at }}" class="text-end">{{ rpt.stats.created_at[:10] }}</td>
+</tr>
+{% endmacro %}
+
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-hover table-striped table-sm table-vcenter addons-table" id="addons-table">
+        <table class="table table-hover table-sm table-vcenter addons-table" id="addons-table">
             <thead>
                 <tr>
                     {{ head("#", "number", 0, "start", "Rank by score") }}
@@ -27,8 +71,8 @@ SPDX-FileNotice: Part of FreeCAD.
                     {{ head("Med", "number", 6, "center") }}
                     {{ head("Low", "number", 7, "center") }}
                     {{ head("Updated", "string", 8) }}
-                    {{ head('<i class="ti ti-download"></i> 1yr', "number", 9, tooltip="Downloads from AddonManager (last 365 days)") }}
-                    {{ head('<i class="ti ti-download"></i> 1mo', "number", 10, tooltip="Downloads from AddonManager (last 30 days)") }}
+                    {{ head('<i class="ti ti-download"></i> All', "number", 9, tooltip="Downloads from AddonManager (all time, main branch only)") }}
+                    {{ head('<i class="ti ti-download"></i> 1mo', "number", 10, tooltip="Downloads from AddonManager (last 30 days, main branch only)") }}
                     {{ head('<i class="ti ti-star"></i>', "number", 11, "center", "Github stars") }}
                     {{ head('<i class="ti ti-bug"></i>', "number", 12, "center", "Github issues", advanced="1") }}
                     {{ head('<i class="ti ti-git-fork"></i>', "number", 13, "center", "Github forks", advanced="1") }}
@@ -39,43 +83,15 @@ SPDX-FileNotice: Part of FreeCAD.
                     {{ head("Created", "string", 18, tooltip="Github repository creation date") }}
                 </tr>
             </thead>
-            <tbody>
-                {% for rpt in reports %}
-                {% set color = rpt.score|score_color %}
-                <tr data-addon-id="{{ rpt|rpt_id }}">
-                    <td data-value="{{ loop.index }}" class="text-center">{{ loop.index }}</td>
-                    <td class="addon-name text-start">
-                        <a href="#{{ rpt|rpt_id }}">{{ rpt.name }}</a>
-                        {% if rpt.score == 100 %}
-                            <i class="ti ti-trophy" style="color: #2fb344;"></i>
-                        {% endif %}
-                        <span style="display: none;">{{ rpt.pkg_description | default("") }}</span>
-                        <span style="display: none;">{{ rpt.pkg_people }}</span>
-                    </td>
-                    <td class="text-end">{{ rpt.pkg_version | default("-") }}</td>
-                    <td>{{ rpt.git_branch_display | default(rpt.git_ref) | default("-") }}</td>
-
-                    <td data-value="{{ rpt.score }}" class="text-center"><span
-                            class="badge bg-{{color}} text-{{color}}-fg ms-2" style="width: 3.5em;">{{ rpt.score|fmt_float }}</span></td>
-                    <td data-value="{{ rpt.high }}" class="text-center">{{ severity_badge(rpt.high, "danger") }}</td>
-                    <td data-value="{{ rpt.medium }}" class="text-center">{{ severity_badge(rpt.medium, "warning") }}</td>
-                    <td data-value="{{ rpt.low }}" class="text-center">{{ severity_badge(rpt.low, "info") }}</td>
-
-                    <td data-value="{{ rpt.updated }}" class="text-end">{{ rpt.updated|time_ago }}</td>
-                    <td data-value="{{ rpt.stats.downloads_365d }}" class="text-end">{{ rpt.stats.downloads_365d | fmt_float }}</td>
-                    <td data-value="{{ rpt.stats.downloads_30d }}" class="text-end">{{ rpt.stats.downloads_30d | fmt_float }}</td>
-                    <td data-value="{{ rpt.stats.stargazers }}" class="text-center">{{ rpt.stats.stargazers | fmt_float }}</td>
-                    <td data-value="{{ rpt.stats.open_issues }}" class="text-center">{{ rpt.stats.open_issues | fmt_float }}</td>
-                    <td data-value="{{ rpt.stats.total_forks }}" class="text-center">{{ rpt.stats.total_forks | fmt_float }}</td>
-
-                    <td data-value="{{ rpt.files }}" class="text-center">{{ rpt.files|fmt_float }}</td>
-                    <td>{{ rpt.git_ref | default("-") }}</td>
-                    <td>{{ rpt.tag | default("-") }}</td>
-                    <td>{{ ellipsis(rpt.pkg_license, 64) }}</td>
-                    <td data-value="{{ rpt.stats.created_at }}" class="text-end">{{ rpt.stats.created_at[:10] }}</td>
-                </tr>
+            {% for group in groups %}
+            {% set n = group | length %}
+            <tbody class="addon-group{% if n > 1 %} has-branches{% endif %}" data-addon-id="{{ group[0]|group_id }}">
+                {% set rank = loop.index %}
+                {% for rpt in group %}
+                {{ row(rpt, rank, n, not loop.first) }}
                 {% endfor %}
             </tbody>
+            {% endfor %}
         </table>
     </div>
 </div>

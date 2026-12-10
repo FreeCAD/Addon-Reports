@@ -34,6 +34,19 @@ def serialize(data: object) -> object:
             return str(data)
 
 
+def group_reports(reports: list[Analysis]) -> list[list[Analysis]]:
+    """One list per addon: main branch first (fallback: first by label), groups ranked by main."""
+    groups: dict[str, list[Analysis]] = defaultdict(list)
+    for r in reports:
+        groups[r.name].append(r)
+    for items in groups.values():
+        items.sort(key=lambda r: (not r.is_main, r.git_branch_display.lower()))
+    return sorted(
+        groups.values(),
+        key=lambda g: (-g[0].score, -g[0].stats.downloads_30d, g[0].name),
+    )
+
+
 def report(reports: list[Analysis]) -> str:
     """Assemble the final standalone HTML page."""
 
@@ -47,6 +60,7 @@ def report(reports: list[Analysis]) -> str:
     data = {
         "title": title,
         "reports": reports,
+        "groups": group_reports(reports),
         "time": time_str,
         "max_items_per_group": 20,
         "avg_score": avg_score,
@@ -54,7 +68,7 @@ def report(reports: list[Analysis]) -> str:
         "total_addons": total_base_addons,
         "total_high": sum(r.high for r in reports),
         "total_medium": sum(r.medium for r in reports),
-        "total_dl_y": sum(r.stats.downloads_365d for r in reports),
+        "total_dl_y": sum(r.stats.downloads_total for r in reports),
         "total_dl_m": sum(r.stats.downloads_30d for r in reports),
     }
 
