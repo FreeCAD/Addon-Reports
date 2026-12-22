@@ -43,7 +43,7 @@ def group_reports(reports: list[Analysis]) -> list[list[Analysis]]:
         items.sort(key=lambda r: (not r.is_main, r.git_branch_display.lower()))
     return sorted(
         groups.values(),
-        key=lambda g: (-g[0].score, -g[0].stats.downloads_30d, g[0].name),
+        key=lambda g: (-g[0].score, -g[0].stats.downloads_30d, g[0].display_name),
     )
 
 

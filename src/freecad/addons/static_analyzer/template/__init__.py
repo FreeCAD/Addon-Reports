@@ -12,12 +12,13 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup
 import re
 import html
 from ..models import Analysis
 
 _loader = FileSystemLoader(Path(__file__).parent)
-_env = Environment(loader=_loader)
+_env = Environment(loader=_loader, autoescape=True)
 _id_pattern = re.compile(r"\W+")
 
 _severity_config: dict[str, dict] = {
@@ -81,10 +82,12 @@ def _time_ago_filter(past_datetime: datetime | None) -> str:
     return "today"
 
 
-def _severity_badge(count: int, color: str) -> str:
+def _severity_badge(count: int, color: str) -> Markup:
     if count:
-        return f'<span class="badge bg-{color} text-{color}-fg" style="width: 3.5em;">{count}</span>'
-    return '<span class="text-secondary" style="width: 3.5em;">0</span>'
+        return Markup(
+            f'<span class="badge bg-{color} text-{color}-fg" style="width: 3.5em;">{count}</span>'
+        )
+    return Markup('<span class="text-secondary" style="width: 3.5em;">0</span>')
 
 
 def _ellipsis(text: str, max: int = 140, default: str = "") -> str:
@@ -96,7 +99,7 @@ def _ellipsis(text: str, max: int = 140, default: str = "") -> str:
     return f"{text[0:max]}..."
 
 
-def _issues_section(item: Analysis, max_items_per_group: int) -> str:
+def _issues_section(item: Analysis, max_items_per_group: int) -> Markup:
     sections: list[str] = []
     for level in ("HIGH", "MEDIUM", "LOW", "INFO"):
         data = item.issues.get(level, [])
@@ -133,7 +136,7 @@ def _issues_section(item: Analysis, max_items_per_group: int) -> str:
             ul = "\n".join(issue_lines)
             file_items.append(
                 f'<div class="issue-file">'
-                f'<code class="file-path">{filepath!s}</code>'
+                f'<code class="file-path">{html.escape(str(filepath))}</code>'
                 f'<span class="badge bg-secondary-lt ms-1">{len(items)}</span>'
                 f'<ul class="mt-1 mb-2">{ul}</ul>'
                 f"</div>"
@@ -152,11 +155,11 @@ def _issues_section(item: Analysis, max_items_per_group: int) -> str:
         )
 
     if not sections:
-        return (
+        return Markup(
             '<div class="text-success py-2">'
             '<i class="ti ti-circle-check me-1"></i>No issues found</div>'
         )
-    return "\n".join(sections)
+    return Markup("\n".join(sections))
 
 
 _env.filters["fmt_float"] = _format_float_filter

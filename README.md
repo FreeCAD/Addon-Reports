@@ -55,7 +55,9 @@ uv run analyze --repo https://github.com/user/MyAddon --branch develop
 
 The report is written to the `output/` directory as a standalone HTML file (styled with [Tabler](https://tabler.io/) via CDN) plus a JSON file: `report-<date>.*` for a full run, `report-<addon>-<date>.*` for `--repo`.
 
-With `--repo`, if the URL is registered in the catalog, the addon's catalog name is used and download stats are included (main branch only). Any repository works, so addon authors can check their addon before submitting it.
+Addons are shown with the `<name>` declared in their `package.xml`, or the catalog name if it is missing.
+
+With `--repo`, if the URL is registered in the catalog, the addon's catalog name is used for the file name and download stats are included (main branch only). Any repository works, so addon authors can check their addon before submitting it.
 
 ## Contributing
 

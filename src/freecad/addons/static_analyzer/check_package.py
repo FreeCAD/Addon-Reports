@@ -36,6 +36,11 @@ def _xpath(doc, query: str, namespaces: dict[str, str] | None = None):
     return doc.xpath(query.replace("%:", ""), namespaces=namespaces)
 
 
+def _get_name(package) -> str:
+    names = _xpath(package, "/%:package/%:name", namespaces={"fcp": SCHEMA})
+    return (names[0].text or "").strip() if names else ""
+
+
 def _check_repository(
     package,
     name: str,
@@ -51,7 +56,7 @@ def _check_repository(
             Issue(
                 name,
                 0,
-                """Missing repository information (&lt;url type="repository"&gt;...&lt;url&gt;)""",
+                """Missing repository information (<url type="repository">...</url>)""",
             )
         )
         return ""
@@ -64,7 +69,7 @@ def _check_repository(
                     Issue(
                         name,
                         0,
-                        """Missing repository branch information (&lt;url type="repository" branch="..."&gt;...&lt;url&gt;)""",
+                        """Missing repository branch information (<url type="repository" branch="...">...</url>)""",
                     )
                 )
         return branch or ""
@@ -214,6 +219,7 @@ def check_package(analysis: Analysis, repo: Path) -> Meta:
 
     issues = analysis.issues["HIGH"]
     package = etree.XML(package_xml.read_bytes())
+    analysis.pkg_name = _get_name(package)  # first: checks below may raise
 
     _check_schema(
         package,

@@ -9,7 +9,7 @@ SPDX-FileNotice: Part of FreeCAD.
     data-type="{{dt}}"
     {% if advanced %}data-advanced-column="{{ idx }}"{% endif %}
     class="text-{{align}}"
-    title="{{tooltip}}">{{lbl}}<span class="sort-icon"></span>
+    title="{{tooltip}}">{{lbl|safe}}<span class="sort-icon"></span>
 </th>
 {% endmacro %}
 
@@ -19,16 +19,17 @@ SPDX-FileNotice: Part of FreeCAD.
     <td data-value="{{ rank }}" class="text-center">{% if not child %}{{ rank }}{% endif %}</td>
     {% if child %}
     <td class="addon-name text-start ps-4">
-        <a href="#{{ rpt|group_id }}" data-tab="{{ rpt|rpt_id }}-tab"><i class="ti ti-corner-down-right me-1"></i>{{ rpt.name }}</a>
+        <a href="#{{ rpt|group_id }}" data-tab="{{ rpt|rpt_id }}-tab"><i class="ti ti-corner-down-right me-1"></i>{{ rpt.display_name }}</a>
     </td>
     {% else %}
     <td class="addon-name text-start">
         {% if n > 1 %}<i class="ti ti-chevron-right branch-toggle" title="Show branches"></i>{% endif %}
-        <a href="#{{ rpt|group_id }}" data-tab="{{ rpt|rpt_id }}-tab">{{ rpt.name }}</a>
+        <a href="#{{ rpt|group_id }}" data-tab="{{ rpt|rpt_id }}-tab">{{ rpt.display_name }}</a>
         {% if rpt.score == 100 %}
             <i class="ti ti-trophy" style="color: #2fb344;"></i>
         {% endif %}
         {% if n > 1 %}<span class="badge bg-secondary-lt ms-1" title="{{ n }} branches">{{ n }}</span>{% endif %}
+        <span style="display: none;">{{ rpt.name }}</span>
         <span style="display: none;">{{ rpt.pkg_description | default("") }}</span>
         <span style="display: none;">{{ rpt.pkg_people }}</span>
     </td>

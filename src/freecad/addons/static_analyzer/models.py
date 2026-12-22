@@ -46,12 +46,18 @@ class Analysis:
     updated: datetime | None = None
     requirements: list[str] = field(default_factory=list)
     tag: str = ""
+    pkg_name: str = ""
     pkg_version: str = ""
     pkg_branch: str = ""
     pkg_license: str = ""
     pkg_description: str = ""
     pkg_people: list[str] = field(default_factory=list)
     stats: Stats = field(default_factory=Stats)
+
+    @property
+    def display_name(self) -> str:
+        """Name to show to users. `name` is the catalog key: use that one for lookups and ids."""
+        return self.pkg_name or self.name
 
     @property
     def high(self) -> int:
