@@ -174,48 +174,40 @@
 
   <!-- Urls: branch is required for type="repository" -->
 
-  <rng:define name="RepositoryUrl">
+  <rng:define name="url">
     <rng:element name="url">
-      <rng:attribute name="type">
-        <rng:value>repository</rng:value>
-      </rng:attribute>
-      <rng:attribute name="branch">
-        <rng:ref name="Text" />
-      </rng:attribute>
+      <rng:choice>
+        <rng:group>
+          <rng:attribute name="type">
+            <rng:value>repository</rng:value>
+          </rng:attribute>
+          <rng:attribute name="branch">
+            <rng:ref name="Text" />
+          </rng:attribute>
+        </rng:group>
+        <rng:group>
+          <rng:attribute name="type">
+            <rng:choice>
+              <rng:value>website</rng:value>
+              <rng:value>bugtracker</rng:value>
+              <rng:value>readme</rng:value>
+              <rng:value>documentation</rng:value>
+              <rng:value>discussion</rng:value>
+            </rng:choice>
+          </rng:attribute>
+          <rng:optional>
+            <rng:attribute name="branch" />
+          </rng:optional>
+        </rng:group>
+      </rng:choice>
       <rng:ref name="Text" />
     </rng:element>
   </rng:define>
-  <rng:define name="url">
-    <rng:choice>
-      <rng:ref name="RepositoryUrl" />
-      <rng:element name="url">
-        <rng:attribute name="type">
-          <rng:choice>
-            <rng:value>website</rng:value>
-            <rng:value>bugtracker</rng:value>
-            <rng:value>readme</rng:value>
-            <rng:value>documentation</rng:value>
-            <rng:value>discussion</rng:value>
-          </rng:choice>
-        </rng:attribute>
-        <rng:optional>
-          <rng:attribute name="branch" />
-        </rng:optional>
-        <rng:ref name="Text" />
-      </rng:element>
-    </rng:choice>
-  </rng:define>
-  <!-- At least one repository url, anywhere -->
+  <!-- The repository url itself is required by check_package._check_repository -->
   <rng:define name="RepositoryUrls">
-    <rng:group>
-      <rng:zeroOrMore>
-        <rng:ref name="url" />
-      </rng:zeroOrMore>
-      <rng:ref name="RepositoryUrl" />
-      <rng:zeroOrMore>
-        <rng:ref name="url" />
-      </rng:zeroOrMore>
-    </rng:group>
+    <rng:oneOrMore>
+      <rng:ref name="url" />
+    </rng:oneOrMore>
   </rng:define>
 
   <!-- Dependencies: conflict and replace share the attributes of depend -->

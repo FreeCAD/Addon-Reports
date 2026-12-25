@@ -8,6 +8,7 @@ Static analysis of package.xml data.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -204,12 +205,65 @@ def _check_description(
     return descr[0].text
 
 
+def _schema_errors(package, error_log) -> list[tuple[int, str]]:
+    """
+    Reword libxml2 errors and report each one only where it happens: libxml2
+    repeats every error on all the ancestors of the failing element.
+    """
+    found: dict[tuple[int, str], None] = {}  # ordered, without duplicates
+    covered = set()  # reported elements and their ancestors
+    echoes = []
+    extra = ""
+
+    def report(node, line: int, message: str) -> None:
+        found[line, message] = None
+        covered.update((node, *node.iterancestors()))
+
+    for e in error_log:
+        kind = e.type_name.removeprefix("RELAXNG_ERR_")
+        if kind == "INTEREXTRA":
+            # Has no location, the next error is in the extra element or its parent
+            extra = e.message.split()[2]
+            continue
+        nodes = package.getroottree().xpath(e.path) if e.path else []
+        node = nodes[0] if nodes else package
+        tag = etree.QName(node).localname
+        if extra:
+            parent = node.getparent() if tag == extra else node
+            same = list(parent.iterchildren(f"{{*}}{extra}")) or [parent]
+            echoes.append((same, f"Invalid or repeated <{extra}>"))
+            extra = ""
+        missing = re.match(r"Expecting an element (\S+), got nothing", e.message)
+        if kind == "DATATYPE":
+            value = (node.text or "").strip()
+            report(node, e.line, f"Invalid value '{value}' in <{tag}>")
+        elif kind == "ATTRVALID":
+            attrs = "".join(f' {k}="{v}"' for k, v in node.attrib.items())
+            report(node, e.line, f"Missing or invalid attributes in <{tag}{attrs}>")
+        elif kind == "ELEMNONS":
+            report(node, e.line, f'Missing xmlns="{SCHEMA}" in <{tag}>')
+        elif missing and node.find(f"{{*}}{missing[1]}") is None:
+            report(node, e.line, f"Missing <{missing[1]}> directly inside <{tag}>")
+        elif kind == "EXTRACONTENT" and e.message.split()[1] != tag:
+            echoes.append(([node.getparent()], e.message))  # located at the child
+        elif missing or kind in ("INTERSEQ", "CONTENTVALID", "EXTRACONTENT"):
+            echoes.append(([node], e.message))
+        else:
+            report(node, e.line, e.message)
+
+    # Keep an echo only if nothing was reported at or below its elements
+    for nodes, message in echoes:
+        if covered.isdisjoint(nodes):
+            report(nodes[-1], nodes[-1].sourceline, message)
+    return list(found)
+
+
 def _check_schema(package, name: str, issues: list[Issue], repo: Path) -> None:
     schema_xml = Path(__file__).parent / "package-schema.rng.xml"
     schema = etree.RelaxNG(etree.XML(schema_xml.read_bytes()))
     if not schema.validate(package):
-        for e in schema.error_log:
-            issues.append(Issue(name, e.line, e.message))
+        for line, message in _schema_errors(package, schema.error_log):
+            issues.append(Issue(name, line, message))
 
 
 def check_package(analysis: Analysis, repo: Path) -> Meta:
