@@ -9,6 +9,7 @@ General configuration.
 class _Config:
     download_stats_endpoint = "https://addons.freecad.org/addon_download_stats.json"
     github_stats_endpoint = "https://www.freecad.org/addon_stats.json"
+    reports_url = "https://freecad.github.io/Addon-Reports"
 
     # Old Catalog
     # catalog_repo = "https://github.com/FreeCAD/FreeCAD-addons"

@@ -8,15 +8,19 @@ Main process pipeline.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from threading import Thread
 
+import httpx
+
 from . import format as fmt
 from . import gitcmd
+from .api_usage import scan_repo
 from .check_bandit import check_bandit
 from .check_layout import check_layout
 from .check_package import check_package
@@ -89,6 +93,7 @@ def start():
     tasks: list[Thread] = []
     dep_tasks: list[Thread] = []
     reports: list[Analysis] = []
+    paths: dict[tuple[str, str], Path] = {}
     j_idx = 0
 
     for name, branch_display, _, _, path in gitcmd.catalog_entries():
@@ -99,6 +104,7 @@ def start():
                 git_branch_display=branch_display,
             )
             reports.append(analysis)
+            paths[name, branch_display] = path
             thread = Thread(target=repo_task, args=(path, analysis, dep_tasks))
             j_idx += 1
             tasks.append(thread)
@@ -116,6 +122,7 @@ def start():
             t.join()
 
     write_report(reports)
+    write_api_usage(reports, paths)
 
 
 def write_report(reports: list[Analysis], prefix: str = "report") -> None:
@@ -127,6 +134,45 @@ def write_report(reports: list[Analysis], prefix: str = "report") -> None:
     (output_dir / f"{prefix}-{date}.html").write_text(fmt.report(reports))
     (output_dir / f"{prefix}-{date}.json").write_text(fmt.report_json(reports))
     print(f"Report written to {output_dir / prefix}-{date}.html")
+
+
+def api_usage_baseline(output_dir: Path, today: date) -> dict | None:
+    """Snapshot of 30 days ago, or the oldest one after that. Local files first, then published."""
+    online = True
+    with httpx.Client(timeout=15.0) as client:
+        for days in range(30, 0, -1):
+            name = f"api-usage-{today - timedelta(days=days)}.json"
+            data = None
+            try:
+                if (output_dir / name).exists():
+                    data = json.loads((output_dir / name).read_text())
+                elif online:
+                    response = client.get(f"{Config.reports_url}/{name}")
+                    data = response.json() if response.status_code == 200 else None
+            except httpx.TransportError:
+                online = False
+            except ValueError:
+                print(f"Ignoring invalid snapshot {name}")
+            if data and data.get("version") == fmt.API_SNAPSHOT_VERSION:
+                return data
+    return None
+
+
+def write_api_usage(reports: list[Analysis], paths: dict[tuple[str, str], Path]) -> None:
+    """Usage of the FreeCAD API, main branch of each addon only."""
+    print("Analyzing FreeCAD API usage...")
+    addons = {group[0].name: group[0] for group in fmt.group_reports(reports)}
+    usages = {n: scan_repo(paths[n, a.git_branch_display]) for n, a in addons.items()}
+    layers = fmt.api_usage_data(usages, addons)
+
+    output_dir = Path(Config.base_dir) / "output"
+    today = datetime.now(timezone.utc).date()
+    baseline = api_usage_baseline(output_dir, today)
+    output = output_dir / "api-usage.html"
+    output.write_text(fmt.api_usage_report(layers, usages, addons, baseline))
+    if Config.max_repos <= 0:  # a partial run is not a valid baseline
+        (output_dir / f"api-usage-{today}.json").write_text(fmt.api_usage_json(layers, str(today)))
+    print(f"Report written to {output}")
 
 
 def _norm_url(url: str) -> str:

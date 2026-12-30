@@ -4,14 +4,7 @@ SPDX-FileCopyrightText: 2026 Frank David Martínez Muñoz <mnesarco>
 SPDX-FileNotice: Part of FreeCAD.
 #}
 
-{% macro head(lbl, dt, idx, align="end", tooltip="", advanced="") %}
-<th data-sort="{{idx}}"
-    data-type="{{dt}}"
-    {% if advanced %}data-advanced-column="{{ idx }}"{% endif %}
-    class="text-{{align}}"
-    title="{{tooltip}}">{{lbl|safe}}<span class="sort-icon"></span>
-</th>
-{% endmacro %}
+{% from "components.html" import head %}
 
 {% macro row(rpt, rank, n, child) %}
 {% set color = rpt.score|score_color %}

@@ -17,3 +17,30 @@ SPDX-FileNotice: Part of FreeCAD.
         </div>
     </details>
 {% endmacro %}
+
+{% macro stat_card(icon, color, value, label) %}
+    <div class="col-6 col-sm-4 col-xl-2">
+      <div class="card card-sm">
+        <div class="card-body">
+          <div class="row align-items-center">
+            <div class="col-auto">
+              <span class="bg-{{ color }} text-{{ color }}-fg avatar"><i class="ti ti-{{ icon }}"></i></span>
+            </div>
+            <div class="col">
+              <div class="fw-bold fs-3">{{ value|fmt_float }}</div>
+              <div class="text-secondary small text-nowrap">{{ label }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+{% endmacro %}
+
+{% macro head(lbl, dt, idx, align="end", tooltip="", advanced="") %}
+<th data-sort="{{idx}}"
+    data-type="{{dt}}"
+    {% if advanced %}data-advanced-column="{{ idx }}"{% endif %}
+    class="text-{{align}}"
+    title="{{tooltip}}">{{lbl|safe}}<span class="sort-icon"></span>
+</th>
+{% endmacro %}

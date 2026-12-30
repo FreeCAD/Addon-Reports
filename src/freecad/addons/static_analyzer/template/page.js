@@ -14,7 +14,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var totalEl = document.getElementById('total-count');
     var allColsEl = document.getElementById('show-all-columns');
     var mainColsEl = document.getElementById('show-main-columns');
-    var groups = table.tBodies; // one <tbody> per addon, branches as extra rows
+    var tables = document.querySelectorAll('.addons-table');
+    var groups = document.querySelectorAll('.addon-group'); // one <tbody> per addon, branches as extra rows
     var total = groups.length;
 
     if (totalEl) totalEl.textContent = total;
@@ -38,49 +39,56 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (card) card.style.display = ok ? '' : 'none';
                 }
             }
+            /* hide secondary tables left without rows */
+            for (var t = 0; t < tables.length; t++) {
+                var card = tables[t] !== table && tables[t].closest('.detail-card');
+                if (card) card.style.display = !q || tables[t].querySelector('.addon-group:not([style*="none"])') ? '' : 'none';
+            }
             if (countEl) countEl.textContent = vis;
         }, 150);
     });
 
     /* column sort */
-    var ths = table.querySelectorAll('th[data-sort]');
-    for (var t = 0; t < ths.length; t++) {
-        ths[t].addEventListener('click', (function (th) {
-            return function () {
-                var col = parseInt(th.getAttribute('data-sort'));
-                var type = th.getAttribute('data-type') || 'string';
-                var rows = Array.prototype.slice.call(groups);
-                var asc = !th.classList.contains('sort-asc');
-                for (var j = 0; j < ths.length; j++) {
-                    ths[j].classList.remove('sort-asc', 'sort-desc');
-                }
-                th.classList.add(asc ? 'sort-asc' : 'sort-desc');
-                rows.sort(function (a, b) {
-                    // sort addons by their main branch row
-                    var ca = a.rows[0].cells[col], cb = b.rows[0].cells[col];
-                    var va = ca.getAttribute('data-value') || ca.textContent.trim();
-                    var vb = cb.getAttribute('data-value') || cb.textContent.trim();
-                    if (type === 'number') {
-                        va = parseFloat(va) || 0;
-                        vb = parseFloat(vb) || 0;
+    tables.forEach(function (table) {
+        var ths = table.querySelectorAll('th[data-sort]');
+        for (var t = 0; t < ths.length; t++) {
+            ths[t].addEventListener('click', (function (th) {
+                return function () {
+                    var col = parseInt(th.getAttribute('data-sort'));
+                    var type = th.getAttribute('data-type') || 'string';
+                    var rows = Array.prototype.slice.call(table.tBodies);
+                    var asc = !th.classList.contains('sort-asc');
+                    for (var j = 0; j < ths.length; j++) {
+                        ths[j].classList.remove('sort-asc', 'sort-desc');
                     }
-                    else {
-                        va = va.toLowerCase();
-                        vb = vb.toLowerCase();
+                    th.classList.add(asc ? 'sort-asc' : 'sort-desc');
+                    rows.sort(function (a, b) {
+                        // sort addons by their main branch row
+                        var ca = a.rows[0].cells[col], cb = b.rows[0].cells[col];
+                        var va = ca.getAttribute('data-value') || ca.textContent.trim();
+                        var vb = cb.getAttribute('data-value') || cb.textContent.trim();
+                        if (type === 'number') {
+                            va = parseFloat(va) || 0;
+                            vb = parseFloat(vb) || 0;
+                        }
+                        else {
+                            va = va.toLowerCase();
+                            vb = vb.toLowerCase();
+                        }
+                        if (va < vb) return asc ? -1 : 1;
+                        if (va > vb) return asc ? 1 : -1;
+                        return 0;
+                    });
+                    for (var k = 0; k < rows.length; k++) {
+                        table.appendChild(rows[k]);
                     }
-                    if (va < vb) return asc ? -1 : 1;
-                    if (va > vb) return asc ? 1 : -1;
-                    return 0;
-                });
-                for (var k = 0; k < rows.length; k++) {
-                    table.appendChild(rows[k]);
-                }
-            };
-        })(ths[t]));
-    }
+                };
+            })(ths[t]));
+        }
+    });
 
     /* expand / collapse branches by clicking the addon row */
-    table.addEventListener('click', function (e) {
+    document.addEventListener('click', function (e) {
         var row = e.target.closest('tr.addon-row');
         if (!row || e.target.closest('a')) return;
         row.parentNode.classList.toggle('expanded');
@@ -91,6 +99,14 @@ document.addEventListener('DOMContentLoaded', function () {
         var link = e.target.closest('a[data-tab]');
         var tab = link && document.getElementById(link.getAttribute('data-tab'));
         if (tab) tab.click();
+    });
+
+    /* links that fill the search box */
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest('a[data-search]');
+        if (!link) return;
+        searchInput.value = link.getAttribute('data-search');
+        searchInput.dispatchEvent(new Event('input'));
     });
 
     /* keyboard shortcuts */
@@ -143,6 +159,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         localStorage.setItem('table-columns', advanced ? 'all' : 'main');
     }
+
+    if (!allColsEl || !mainColsEl) return;
 
     allColsEl.addEventListener('click', function () {
         toggleColumns(true);

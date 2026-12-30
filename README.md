@@ -6,7 +6,8 @@ Static quality analysis tool for all registered [FreeCAD](https://www.freecad.or
 
 A fresh report is generated daily.
 
-- Detailed Per Addon Report: https://freecad.github.io/Addon-Reports/
+- Addons Quality Report: https://freecad.github.io/Addon-Reports/
+- FreeCAD Python API usage report: https://freecad.github.io/Addon-Reports/api-usage.html
 - Global ecosystem health report: https://freecad.github.io/Addon-Reports/health-report.html
 
 ## What gets checked
@@ -54,6 +55,10 @@ uv run analyze --repo https://github.com/user/MyAddon --branch develop
 ```
 
 The report is written to the `output/` directory as a standalone HTML file (styled with [Tabler](https://tabler.io/) via CDN) plus a JSON file: `report-<date>.*` for a full run, `report-<addon>-<date>.*` for `--repo`.
+
+A full run also writes `api-usage.html`: which parts of the FreeCAD Python API the addons use, grouped by layer, with calls, references, number of addons and their downloads for each one. It also flags deprecated and unknown APIs, lists the unused ones, and shows the change against the snapshot of 30 days ago (`api-usage-<date>.json`).
+
+The known and deprecated APIs come from `api_index.json` and `api_deprecated.json`. Rebuild both for a new FreeCAD version from its `.pyi` stubs and source tree: `uv run python -m freecad.addons.static_analyzer.api_index STUBS_DIR FREECAD_SOURCE_DIR`.
 
 Addons are shown with the `<name>` declared in their `package.xml`, or the catalog name if it is missing.
 

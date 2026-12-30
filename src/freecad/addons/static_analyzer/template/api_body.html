@@ -1,0 +1,159 @@
+{#
+SPDX-License-Identifier: LGPL-2.1-or-later
+SPDX-FileCopyrightText: 2026 Frank David Martínez Muñoz <mnesarco>
+SPDX-FileNotice: Part of FreeCAD.
+#}
+
+{% from "components.html" import stat_card, head, collapsible %}
+
+{% macro num(value) %}<td data-value="{{ value }}" class="text-end">{{ value | fmt_float }}</td>{% endmacro %}
+{% macro share(count) %}<td data-value="{{ count }}" class="text-end">{{ (100 * count / (total_addons or 1)) | round(1) }}%</td>{% endmacro %}
+
+{% macro delta(now, before) %}
+{% if not baseline %}<td data-value="0" class="text-end text-secondary">-</td>
+{% elif before is none %}<td data-value="{{ now }}" class="text-end"><span class="badge bg-blue-lt">new</span></td>
+{% else %}{% set diff = now - before %}<td data-value="{{ diff }}" class="text-end {{ 'text-success' if diff > 0 else 'text-danger' if diff < 0 else 'text-secondary' }}">{{ "+" if diff > 0 }}{{ diff | fmt_float }}</td>
+{% endif %}
+{% endmacro %}
+{% macro delta_heads(idx) %}
+{% set since = "Change since " ~ baseline.date if baseline else "No earlier data yet" %}
+{{ head("Δ Addons", "number", idx, tooltip=since) }}
+{{ head("Δ Calls", "number", idx + 1, tooltip=since) }}
+{% endmacro %}
+
+<div class="page-body">
+    <div class="container-xl py-4">
+        <div class="row row-deck row-cards mb-4">
+            {{ stat_card("packages",    "primary", total_addons, "Addons") }}
+            {{ stat_card("api",         "purple",  total_apis,   "APIs Used") }}
+            {{ stat_card("player-play", "success", total_calls,  "Calls") }}
+            {{ stat_card("clock-x",     "warning", total_deprecated, "Deprecated") }}
+            {{ stat_card("help",        "danger",  total_unknown, "Unknown") }}
+            {{ stat_card("ghost",       "secondary", total_unused, "Unused APIs") }}
+        </div>
+        <div class="text-secondary mb-3">
+            Static analysis of the main branch of each addon ({{ (total_files - total_failed) | fmt_float }} Python files and macros;
+            {{ total_failed }} more could not be parsed). <strong>Calls</strong> are invocations;
+            <strong>Refs</strong> are other uses: imports, property reads and writes, subclassing, callbacks, and object types or commands named in strings.
+            Methods and properties are counted when the type of the object can be inferred, or when the method name
+            is distinctive, so their numbers are a lower bound.
+            Commands are counted when the list given to a toolbar or menu can be resolved inside the same file. Click a row to see the addons.
+            <ul class="mt-2 mb-0">
+                <li><strong>DL 1mo</strong>: downloads in the last 30 days of all the addons using the API, as an estimate of the users affected by a change.</li>
+                <li><strong>Top</strong>: share of all the uses that comes from a single addon.</li>
+                <li><strong>Δ</strong>: change since {{ baseline.date if baseline else "the first snapshot (available from the next daily report)" }}.</li>
+                <li><a href="#addon-search" data-search="deprecated:"><strong>Deprecated</strong></a>: marked for removal in the FreeCAD source code.</li>
+                <li><a href="#addon-search" data-search="unknown api"><strong>Unknown</strong></a>: not in the known FreeCAD API. Typos, removed or undocumented names, and test mocks.</li>
+                <li><strong>Unused</strong>: known API whose name is not mentioned by any addon, listed at the end of each layer.</li>
+            </ul>
+        </div>
+
+        <div class="card mb-3">
+            <div class="table-responsive">
+                <table class="table table-hover table-sm table-vcenter addons-table" id="addons-table">
+                    <thead>
+                        <tr>
+                            {{ head("Layer", "string", 0, "start") }}
+                            {{ head("APIs", "number", 1, tooltip="Different APIs used") }}
+                            {{ head("Calls", "number", 2) }}
+                            {{ head("Refs", "number", 3, tooltip="Uses other than calls") }}
+                            {{ head("Addons", "number", 4, tooltip="Addons using the layer") }}
+                            {{ head("% Addons", "number", 5) }}
+                            {{ head('<i class="ti ti-download"></i> 1mo', "number", 6, tooltip="Downloads of these addons in the last 30 days") }}
+                            {{ head("Unused", "number", 7, tooltip="Known APIs not used by any addon") }}
+                            {{ delta_heads(8) }}
+                        </tr>
+                    </thead>
+                    {% for l in layers %}
+                    <tbody>
+                        <tr>
+                            <td class="addon-name text-start"><a href="#layer-{{ l.name }}">{{ l.name }}</a></td>
+                            {{ num(l.apis | length) }}
+                            {{ num(l.calls) }}
+                            {{ num(l.refs) }}
+                            {{ num(l.addons) }}
+                            {{ share(l.addons) }}
+                            {{ num(l.reach) }}
+                            {{ num(l.unused | length) }}
+                            {% set before = baseline.layers.get(l.name) if baseline else none %}
+                            {{ delta(l.addons, before[0] if before else none) }}
+                            {{ delta(l.calls, before[1] if before else none) }}
+                        </tr>
+                    </tbody>
+                    {% endfor %}
+                </table>
+            </div>
+        </div>
+
+        {% include "searchbar.html" %}
+
+        {% for l in layers %}
+        <div class="card detail-card mb-4" id="layer-{{ l.name }}">
+            <div class="card-header">
+                <h3 class="card-title"><i class="ti ti-stack-2 me-2"></i>{{ l.name }}
+                    <span class="badge bg-secondary-lt ms-1">{{ l.apis | length }}</span></h3>
+                <div class="card-actions">
+                    <a href="#top" class="btn btn-ghost-secondary btn-icon btn-sm" title="Back to top"><i class="ti ti-arrow-up"></i></a>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm table-vcenter addons-table">
+                    <thead>
+                        <tr>
+                            {{ head("#", "number", 0, "start", "Rank by number of addons") }}
+                            {{ head("API", "string", 1, "start") }}
+                            {{ head("Kind", "string", 2, "start") }}
+                            {{ head("Calls", "number", 3) }}
+                            {{ head("Refs", "number", 4, tooltip="Uses other than calls") }}
+                            {{ head("Addons", "number", 5, tooltip="Addons depending on this API") }}
+                            {{ head("% Addons", "number", 6) }}
+                            {{ head('<i class="ti ti-download"></i> 1mo', "number", 7, tooltip="Downloads of these addons in the last 30 days") }}
+                            {{ head("Top", "number", 8, tooltip="Share of the uses that comes from a single addon") }}
+                            {{ delta_heads(9) }}
+                        </tr>
+                    </thead>
+                    {% for api, reach in l.apis %}
+                    <tbody class="addon-group has-branches">
+                        <tr class="addon-row">
+                            <td data-value="{{ loop.index }}">{{ loop.index }}</td>
+                            <td class="addon-name text-start" style="max-width: none; white-space: normal"><i class="ti ti-chevron-right branch-toggle" title="Show addons"></i> {{ api.name }}
+                                {% if api.deprecated %}
+                                <span class="badge bg-warning-lt ms-1" title="Deprecated in FreeCAD {{ api.deprecated[0] }}, removal in {{ api.deprecated[1] }}">deprecated:{% if api.deprecated[2] %} use {{ ellipsis(api.deprecated[2], 40) }}{% else %} no replacement{% endif %}</span>
+                                {% elif api.unknown %}
+                                <span class="badge bg-danger-lt ms-1" title="Not in the known FreeCAD API">unknown API</span>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge bg-{{ kind_colors[api.kind] }}-lt">{{ api.kind }}</span></td>
+                            {{ num(api.calls) }}
+                            {{ num(api.refs) }}
+                            {{ num(api.addons | length) }}
+                            {{ share(api.addons | length) }}
+                            {{ num(reach) }}
+                            <td data-value="{{ api.top[1] }}" class="text-end" title="{{ names[api.top[0]] }}">{{ api.top[1] | round | int }}%</td>
+                            {% set before = baseline.apis.get(api.name) if baseline else none %}
+                            {{ delta(api.addons | length, before[0] if before else none) }}
+                            {{ delta(api.calls, before[1] if before else none) }}
+                        </tr>
+                        <tr class="branch-row">
+                            <td></td>
+                            <td colspan="10" style="white-space: normal">
+                                {% for addon, calls, refs in api.addons %}
+                                <span class="badge bg-secondary-lt m-1" title="{{ calls }} calls, {{ refs }} refs">{{ names[addon] }} ({{ calls + refs }})</span>
+                                {% endfor %}
+                            </td>
+                        </tr>
+                    </tbody>
+                    {% endfor %}
+                </table>
+            </div>
+            {% if l.unused %}
+            <div class="card-body">
+                {% call collapsible("Unused APIs", l.unused | length, icon="ghost") %}
+                    {% for name in l.unused %}<span class="badge bg-secondary-lt m-1">{{ name }}</span> {% endfor %}
+                {% endcall %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
